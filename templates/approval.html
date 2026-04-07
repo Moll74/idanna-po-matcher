@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}Pending Approvals — Idanna PO Matcher{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h1>Pending Approvals</h1>
+  <p>{{ pending|length }} match{% if pending|length != 1 %}es{% endif %} waiting for review.</p>
+</div>
+
+{% if not pending %}
+<div class="empty-state">No pending approvals. All matches are up to date.</div>
+{% else %}
+{% for result in pending %}
+<div class="approval-card">
+  <div class="approval-card-header">
+    <div>
+      <strong>{{ result.po_number }}</strong>
+      <span class="badge badge-pending_approval">Pending Approval</span>
+    </div>
+    <div class="approval-card-date">{{ result.created_at.strftime('%d %b %Y at %H:%M') }}</div>
+  </div>
+
+  {% set mismatches = result.mismatch_details|from_json %}
+  <div class="mismatch-list">
+    {% for m in mismatches %}
+    <div class="mismatch-item mismatch-{{ m.severity.lower() }}">
+      <span class="mismatch-icon">!</span> {{ m.message }}
+    </div>
+    {% endfor %}
+  </div>
+
+  <div class="approval-card-actions">
+    <a href="/results/{{ result.id }}" class="btn-secondary">View Details</a>
+    <div>
+      <input type="text" id="approver-{{ result.id }}" placeholder="Your name" class="approver-input">
+      <button class="btn-success" onclick="quickApprove({{ result.id }})">Approve</button>
+      <button class="btn-danger" onclick="showReject({{ result.id }})">Reject</button>
+    </div>
+  </div>
+  <div id="reject-{{ result.id }}" style="display:none" class="reject-form">
+    <textarea id="reason-{{ result.id }}" placeholder="Rejection reason..." rows="2"></textarea>
+    <button class="btn-danger" onclick="quickReject({{ result.id }})">Confirm Rejection</button>
+  </div>
+  <div id="msg-{{ result.id }}" class="action-msg"></div>
+</div>
+{% endfor %}
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function quickApprove(id) {
+  const name = document.getElementById('approver-' + id).value.trim() || 'Unknown';
+  fetch('/api/approve/' + id, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({approved_by: name})
+  }).then(r => r.json()).then(d => {
+    if (d.success) {
+      document.getElementById('msg-' + id).innerHTML = '<span class="text-success">Approved successfully.</span>';
+      setTimeout(() => location.reload(), 1200);
+    }
+  });
+}
+
+function showReject(id) {
+  document.getElementById('reject-' + id).style.display = 'block';
+}
+
+function quickReject(id) {
+  const name = document.getElementById('approver-' + id).value.trim() || 'Unknown';
+  const reason = document.getElementById('reason-' + id).value.trim();
+  fetch('/api/reject/' + id, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({rejected_by: name, reason: reason})
+  }).then(r => r.json()).then(d => {
+    if (d.success) {
+      document.getElementById('msg-' + id).innerHTML = '<span class="text-error">Rejected.</span>';
+      setTimeout(() => location.reload(), 1200);
+    }
+  });
+}
+</script>
+{% endblock %}

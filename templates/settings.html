@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% block title %}Settings — Idanna PO Matcher{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h1>Settings</h1>
+</div>
+
+<div class="card">
+  <h3>Matching Tolerances</h3>
+  <p class="hint">Deviations within these limits are still considered a match.</p>
+  <div class="form-row">
+    <div class="form-group">
+      <label>Price tolerance (%)</label>
+      <input type="number" id="price_tolerance_pct" step="0.1" min="0" max="100" placeholder="1.0">
+    </div>
+    <div class="form-group">
+      <label>Total tolerance (%)</label>
+      <input type="number" id="total_tolerance_pct" step="0.1" min="0" max="100" placeholder="1.0">
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <h3>Email Alerts</h3>
+  <p class="hint">Configure where mismatch alerts and approval notifications are sent.</p>
+  <div class="form-row">
+    <div class="form-group">
+      <label>SMTP Host</label>
+      <input type="text" id="smtp_host" placeholder="smtp.gmail.com">
+    </div>
+    <div class="form-group">
+      <label>SMTP Port</label>
+      <input type="number" id="smtp_port" placeholder="587">
+    </div>
+  </div>
+  <div class="form-row">
+    <div class="form-group">
+      <label>From email (SMTP login)</label>
+      <input type="email" id="smtp_user" placeholder="po-matcher@company.dk">
+    </div>
+    <div class="form-group">
+      <label>Email password / App Password</label>
+      <input type="password" id="smtp_password" placeholder="Leave blank to keep current">
+    </div>
+  </div>
+  <div class="form-row">
+    <div class="form-group">
+      <label>Alert email (receives mismatch alerts)</label>
+      <input type="email" id="alert_email" placeholder="finance@company.dk">
+    </div>
+    <div class="form-group">
+      <label>Approver email</label>
+      <input type="email" id="approver_email" placeholder="manager@company.dk">
+    </div>
+  </div>
+  <div class="form-row">
+    <div class="form-group">
+      <label>App URL (used in email links)</label>
+      <input type="text" id="app_url" placeholder="http://localhost:5000">
+    </div>
+  </div>
+</div>
+
+<div class="form-actions">
+  <button class="btn-primary" onclick="saveSettings()">Save Settings</button>
+  <button class="btn-secondary" onclick="testEmail()">Send Test Email</button>
+  <span id="settings-msg"></span>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const FIELDS = ['price_tolerance_pct','total_tolerance_pct','smtp_host','smtp_port',
+                 'smtp_user','smtp_password','alert_email','approver_email','app_url'];
+
+// Load current settings
+fetch('/api/settings').then(r => r.json()).then(d => {
+  FIELDS.forEach(k => {
+    const el = document.getElementById(k);
+    if (el && d[k] !== undefined) el.value = d[k];
+  });
+});
+
+function saveSettings() {
+  const data = {};
+  FIELDS.forEach(k => {
+    const el = document.getElementById(k);
+    if (el && el.value.trim()) data[k] = el.value.trim();
+  });
+  fetch('/api/settings', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify(data)
+  }).then(r => r.json()).then(d => {
+    const msg = document.getElementById('settings-msg');
+    msg.textContent = d.success ? 'Settings saved.' : 'Error saving.';
+    msg.className = d.success ? 'text-success' : 'text-error';
+  });
+}
+
+function testEmail() {
+  fetch('/api/settings/test-email', {method: 'POST'})
+    .then(r => r.json())
+    .then(d => {
+      const msg = document.getElementById('settings-msg');
+      msg.textContent = d.success ? 'Test email sent!' : ('Error: ' + d.error);
+      msg.className = d.success ? 'text-success' : 'text-error';
+    });
+}
+</script>
+{% endblock %}

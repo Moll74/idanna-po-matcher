@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+{% block title %}Match Result {{ result.po_number }} — Idanna PO Matcher{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div class="header-row">
+    <div>
+      <h1>Match Result: {{ result.po_number }}</h1>
+      <p>Matched on {{ result.created_at.strftime('%d %b %Y at %H:%M') }}</p>
+    </div>
+    <span class="badge badge-large badge-{{ result.status.lower() }}">{{ result.status }}</span>
+  </div>
+</div>
+
+<!-- Summary cards -->
+<div class="summary-grid">
+  <div class="summary-card">
+    <div class="summary-label">PO Number</div>
+    <div class="summary-value">{{ result.po_number }}</div>
+  </div>
+  <div class="summary-card {% if mismatches|selectattr('field','equalto','vendor_name')|list %}card-error{% endif %}">
+    <div class="summary-label">Vendor</div>
+    <div class="summary-value">{{ po.vendor_name if po else '—' }}</div>
+    {% if inv %}<div class="summary-sub">Invoice: {{ inv.vendor_name }}</div>{% endif %}
+  </div>
+  <div class="summary-card {% if mismatches|selectattr('field','equalto','grand_total')|list %}card-error{% endif %}">
+    <div class="summary-label">PO Total</div>
+    <div class="summary-value">{{ '{:,.2f}'.format(po.grand_total) if po else '—' }} DKK</div>
+    {% if inv %}<div class="summary-sub">Invoice: {{ '{:,.2f}'.format(inv.grand_total) }} DKK</div>{% endif %}
+  </div>
+  <div class="summary-card">
+    <div class="summary-label">Mismatches</div>
+    <div class="summary-value {% if mismatches %}text-error{% else %}text-success{% endif %}">
+      {{ mismatches|length }}
+    </div>
+  </div>
+</div>
+
+<!-- Mismatches list -->
+{% if mismatches %}
+<div class="section-title">Mismatches Found</div>
+<div class="mismatch-list">
+  {% for m in mismatches %}
+  <div class="mismatch-item mismatch-{{ m.severity.lower() }}">
+    <span class="mismatch-icon">!</span>
+    {{ m.message }}
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="success-banner">All checks passed — documents are fully matched.</div>
+{% endif %}
+
+<!-- Line items comparison table -->
+{% if po and po.line_items %}
+<div class="section-title">Line Items Comparison</div>
+
+{% set mismatch_lines = mismatches|selectattr('line','defined')|map(attribute='line')|list %}
+
+<div class="table-wrapper">
+<table class="data-table comparison-table">
+  <thead>
+    <tr>
+      <th>#</th>
+      <th>Description</th>
+      <th>PO Qty</th>
+      <th>GR Received</th>
+      <th>Inv Qty</th>
+      <th>PO Price</th>
+      <th>Inv Price</th>
+      <th>PO Total</th>
+      <th>Inv Total</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for po_line in po.line_items %}
+    {% set inv_line = inv.line_items|selectattr('line_number','equalto',po_line.line_number)|first if inv else none %}
+    {% set gr_line = gr.line_items|selectattr('line_number','equalto',po_line.line_number)|first if gr else none %}
+    {% set has_mismatch = po_line.line_number in mismatch_lines %}
+    <tr class="{% if has_mismatch %}mismatch-row{% endif %}">
+      <td>{{ po_line.line_number }}</td>
+      <td>{{ po_line.description }}</td>
+      <td>{{ po_line.quantity }}</td>
+      <td>{{ gr_line.quantity_received if gr_line else '—' }}</td>
+      <td class="{% if inv_line and inv_line.quantity != po_line.quantity %}cell-error{% endif %}">
+        {{ inv_line.quantity if inv_line else '—' }}
+      </td>
+      <td>{{ '{:,.2f}'.format(po_line.unit_price) }}</td>
+      <td class="{% if inv_line and inv_line.unit_price != po_line.unit_price %}cell-warn{% endif %}">
+        {{ '{:,.2f}'.format(inv_line.unit_price) if inv_line else '—' }}
+      </td>
+      <td>{{ '{:,.2f}'.format(po_line.line_total) }}</td>
+      <td>{{ '{:,.2f}'.format(inv_line.line_total) if inv_line else '—' }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endif %}
+
+<!-- Approval section -->
+{% if result.status == 'PENDING_APPROVAL' %}
+<div class="approval-section">
+  <h3>Action Required</h3>
+  <p>This match has mismatches and requires approval before payment can proceed.</p>
+  <div class="approval-actions">
+    <div class="form-group">
+      <label>Your name</label>
+      <input type="text" id="approver-name" placeholder="e.g. Jane Smith">
+    </div>
+    <button class="btn-success" onclick="approveMatch({{ result.id }})">Approve</button>
+    <button class="btn-danger" onclick="showRejectForm()">Reject</button>
+  </div>
+  <div id="reject-form" style="display:none; margin-top:1rem">
+    <div class="form-group">
+      <label>Rejection reason</label>
+      <textarea id="reject-reason" rows="3" placeholder="Explain why this match is being rejected..."></textarea>
+    </div>
+    <button class="btn-danger" onclick="rejectMatch({{ result.id }})">Confirm Rejection</button>
+  </div>
+  <div id="approval-msg"></div>
+</div>
+{% elif result.status == 'APPROVED' %}
+<div class="approved-banner">
+  Approved by {{ result.approved_by }} on {{ result.approved_at.strftime('%d %b %Y at %H:%M') }}
+</div>
+{% elif result.status == 'REJECTED' %}
+<div class="rejected-banner">
+  Rejected by {{ result.approved_by }}{% if result.rejection_reason %}: {{ result.rejection_reason }}{% endif %}
+</div>
+{% endif %}
+
+<!-- Export buttons -->
+<div class="export-section">
+  <a class="btn-secondary" href="/api/results/{{ result.id }}/export/pdf">Export PDF Report</a>
+  <a class="btn-secondary" href="/api/results/{{ result.id }}/export/excel">Export Excel Report</a>
+  <a class="btn-link" href="/">Back to Upload</a>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="/static/js/results.js"></script>
+{% endblock %}

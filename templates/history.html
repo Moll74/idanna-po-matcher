@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block title %}Match History — Idanna PO Matcher{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h1>Match History</h1>
+</div>
+
+<div class="filter-bar">
+  <input type="text" id="search-input" placeholder="Search PO number..." oninput="loadHistory()">
+  <select id="status-filter" onchange="loadHistory()">
+    <option value="">All Statuses</option>
+    <option value="MATCHED">Matched</option>
+    <option value="PENDING_APPROVAL">Pending Approval</option>
+    <option value="APPROVED">Approved</option>
+    <option value="REJECTED">Rejected</option>
+    <option value="INCOMPLETE">Incomplete</option>
+  </select>
+</div>
+
+<table class="data-table" id="history-table">
+  <thead>
+    <tr>
+      <th>PO Number</th>
+      <th>Status</th>
+      <th>Mismatches</th>
+      <th>Approved By</th>
+      <th>Date</th>
+      <th>Actions</th>
+    </tr>
+  </thead>
+  <tbody id="history-body">
+    <tr><td colspan="6" class="loading">Loading...</td></tr>
+  </tbody>
+</table>
+
+<div class="pagination" id="pagination"></div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let currentPage = 1;
+
+function loadHistory() {
+  currentPage = 1;
+  fetchHistory();
+}
+
+function fetchHistory(page) {
+  page = page || currentPage;
+  const search = document.getElementById('search-input').value;
+  const status = document.getElementById('status-filter').value;
+  fetch(`/api/history?page=${page}&search=${encodeURIComponent(search)}&status=${status}`)
+    .then(r => r.json())
+    .then(data => {
+      const tbody = document.getElementById('history-body');
+      if (!data.items.length) {
+        tbody.innerHTML = '<tr><td colspan="6" class="empty">No records found.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = data.items.map(r => `
+        <tr>
+          <td>${r.po_number}</td>
+          <td><span class="badge badge-${r.status.toLowerCase()}">${r.status}</span></td>
+          <td>${r.mismatch_count}</td>
+          <td>${r.approved_by || '—'}</td>
+          <td>${new Date(r.created_at).toLocaleDateString('da-DK')}</td>
+          <td><a href="/results/${r.id}" class="btn-sm">View</a></td>
+        </tr>
+      `).join('');
+
+      // Pagination
+      const pages = Math.ceil(data.total / data.per_page);
+      const pg = document.getElementById('pagination');
+      pg.innerHTML = '';
+      for (let i = 1; i <= pages; i++) {
+        const btn = document.createElement('button');
+        btn.textContent = i;
+        btn.className = 'page-btn' + (i === page ? ' active' : '');
+        btn.onclick = () => { currentPage = i; fetchHistory(i); };
+        pg.appendChild(btn);
+      }
+    });
+}
+
+document.addEventListener('DOMContentLoaded', loadHistory);
+</script>
+{% endblock %}

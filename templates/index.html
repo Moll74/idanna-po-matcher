@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+{% block title %}Upload & Match — Idanna PO Matcher{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h1>3-Way Purchase Order Matching</h1>
+  <p>Upload your Purchase Order, Invoice, and Goods Receipt to verify they match.</p>
+</div>
+
+<div class="upload-grid">
+  <!-- Purchase Order -->
+  <div class="upload-card" id="card-po">
+    <div class="upload-icon">PO</div>
+    <h3>Purchase Order</h3>
+    <div class="drop-zone" id="drop-po" data-type="po">
+      <div class="drop-label">Drop PDF or Excel here</div>
+      <div class="drop-sub">or click to browse</div>
+      <input type="file" class="file-input" id="file-po" accept=".pdf,.xlsx,.xls,.csv">
+    </div>
+    <div class="upload-status" id="status-po"></div>
+  </div>
+
+  <!-- Invoice -->
+  <div class="upload-card" id="card-invoice">
+    <div class="upload-icon">INV</div>
+    <h3>Invoice</h3>
+    <div class="drop-zone" id="drop-invoice" data-type="invoice">
+      <div class="drop-label">Drop PDF or Excel here</div>
+      <div class="drop-sub">or click to browse</div>
+      <input type="file" class="file-input" id="file-invoice" accept=".pdf,.xlsx,.xls,.csv">
+    </div>
+    <div class="upload-status" id="status-invoice"></div>
+  </div>
+
+  <!-- Goods Receipt -->
+  <div class="upload-card" id="card-gr">
+    <div class="upload-icon">GR</div>
+    <h3>Goods Receipt</h3>
+    <div class="drop-zone" id="drop-gr" data-type="gr">
+      <div class="drop-label">Drop PDF or Excel here</div>
+      <div class="drop-sub">or click to browse</div>
+      <input type="file" class="file-input" id="file-gr" accept=".pdf,.xlsx,.xls,.csv">
+    </div>
+    <div class="upload-status" id="status-gr"></div>
+  </div>
+</div>
+
+<!-- Manual entry toggle -->
+<div class="manual-toggle">
+  <button class="btn-link" onclick="toggleManual()">Enter data manually instead</button>
+</div>
+
+<div id="manual-entry" style="display:none">
+  <div class="card" style="margin-top:1rem">
+    <h3>Manual Entry</h3>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Document Type</label>
+        <select id="manual-type">
+          <option value="po">Purchase Order</option>
+          <option value="invoice">Invoice</option>
+          <option value="gr">Goods Receipt</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>PO Number</label>
+        <input type="text" id="manual-po-number" placeholder="e.g. PO-2024-001">
+      </div>
+      <div class="form-group">
+        <label>Vendor Name</label>
+        <input type="text" id="manual-vendor" placeholder="e.g. Acme Corp">
+      </div>
+      <div class="form-group" id="manual-total-group">
+        <label>Grand Total (DKK)</label>
+        <input type="number" id="manual-total" placeholder="0.00" step="0.01">
+      </div>
+    </div>
+    <div id="manual-lines">
+      <h4>Line Items</h4>
+      <table class="line-table">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Description</th>
+            <th id="manual-qty-header">Qty</th>
+            <th id="manual-price-header">Unit Price</th>
+            <th id="manual-linetotal-header">Total</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="manual-lines-body">
+          <tr>
+            <td>1</td>
+            <td><input type="text" class="li-desc" placeholder="Item description"></td>
+            <td><input type="number" class="li-qty" step="0.01" value="1"></td>
+            <td><input type="number" class="li-price" step="0.01" value="0"></td>
+            <td><input type="number" class="li-total" step="0.01" value="0"></td>
+            <td><button class="btn-danger-sm" onclick="removeLine(this)">x</button></td>
+          </tr>
+        </tbody>
+      </table>
+      <button class="btn-secondary" onclick="addLine()">+ Add Line</button>
+    </div>
+    <button class="btn-primary" onclick="submitManual()" style="margin-top:1rem">Save Document</button>
+    <span id="manual-result" style="margin-left:1rem"></span>
+  </div>
+</div>
+
+<!-- Match trigger -->
+<div class="match-section">
+  <div class="match-input">
+    <label>PO Number to match:</label>
+    <input type="text" id="po-number-input" placeholder="e.g. PO-2024-001">
+    <button class="btn-primary btn-large" id="run-match-btn" onclick="runMatch()">
+      Run 3-Way Match
+    </button>
+  </div>
+  <div id="match-status"></div>
+</div>
+
+<!-- Recent matches -->
+{% if recent %}
+<div class="section-title">Recent Matches</div>
+<table class="data-table">
+  <thead>
+    <tr><th>PO Number</th><th>Status</th><th>Date</th><th>Actions</th></tr>
+  </thead>
+  <tbody>
+    {% for r in recent %}
+    <tr>
+      <td>{{ r.po_number }}</td>
+      <td><span class="badge badge-{{ r.status.lower() }}">{{ r.status }}</span></td>
+      <td>{{ r.created_at.strftime('%d %b %Y %H:%M') }}</td>
+      <td>
+        <a href="/results/{{ r.id }}" class="btn-sm">View</a>
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{% endblock %}
