@@ -13,6 +13,7 @@
     <div class="nav-links">
       <a href="/" class="{% if request.path == '/' %}active{% endif %}">Upload & Match</a>
       <a href="/approvals" class="{% if request.path == '/approvals' %}active{% endif %}">Approvals</a>
+      <a href="/inbox" class="{% if request.path.startswith('/inbox') %}active{% endif %}">Inbox Agent</a>
       <a href="/history" class="{% if request.path == '/history' %}active{% endif %}">History</a>
       <a href="/settings" class="{% if request.path == '/settings' %}active{% endif %}">Settings</a>
     </div>

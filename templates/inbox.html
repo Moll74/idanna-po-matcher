@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}Inbox — Idanna Aps{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h1>Inbox Agent</h1>
+  <p class="subtitle">Claude-drafted replies waiting for your approval</p>
+</div>
+
+{% set pending = threads | selectattr('status', 'equalto', 'pending') | list %}
+{% set sent    = threads | selectattr('status', 'equalto', 'sent')    | list %}
+{% set rejected= threads | selectattr('status', 'equalto', 'rejected')| list %}
+
+<div class="stats-row" style="display:flex;gap:16px;margin-bottom:24px">
+  <div class="stat-card" style="background:#fff3cd;border-radius:8px;padding:16px 24px;flex:1;text-align:center">
+    <div style="font-size:2rem;font-weight:700;color:#856404">{{ pending|length }}</div>
+    <div style="color:#856404;font-size:.85rem;margin-top:4px">Awaiting Review</div>
+  </div>
+  <div class="stat-card" style="background:#d4edda;border-radius:8px;padding:16px 24px;flex:1;text-align:center">
+    <div style="font-size:2rem;font-weight:700;color:#155724">{{ sent|length }}</div>
+    <div style="color:#155724;font-size:.85rem;margin-top:4px">Sent</div>
+  </div>
+  <div class="stat-card" style="background:#f8d7da;border-radius:8px;padding:16px 24px;flex:1;text-align:center">
+    <div style="font-size:2rem;font-weight:700;color:#721c24">{{ rejected|length }}</div>
+    <div style="color:#721c24;font-size:.85rem;margin-top:4px">Rejected</div>
+  </div>
+</div>
+
+{% if not threads %}
+<div class="empty-state" style="text-align:center;padding:60px 0;color:#6c757d">
+  <p style="font-size:1.1rem">No emails yet — the agent will check your inbox every 60 seconds.</p>
+</div>
+{% else %}
+<table class="results-table" style="width:100%;border-collapse:collapse">
+  <thead>
+    <tr style="background:#f8f9fa;text-align:left">
+      <th style="padding:10px 14px;font-size:.8rem;color:#6c757d;text-transform:uppercase">Status</th>
+      <th style="padding:10px 14px;font-size:.8rem;color:#6c757d;text-transform:uppercase">From</th>
+      <th style="padding:10px 14px;font-size:.8rem;color:#6c757d;text-transform:uppercase">Subject</th>
+      <th style="padding:10px 14px;font-size:.8rem;color:#6c757d;text-transform:uppercase">Received</th>
+      <th style="padding:10px 14px;font-size:.8rem;color:#6c757d;text-transform:uppercase">Action</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for t in threads %}
+    {% set status_color = {'pending':'#856404','sent':'#155724','rejected':'#721c24'} %}
+    {% set status_bg    = {'pending':'#fff3cd','sent':'#d4edda','rejected':'#f8d7da'} %}
+    <tr style="border-bottom:1px solid #dee2e6">
+      <td style="padding:12px 14px">
+        <span style="background:{{ status_bg[t.status] }};color:{{ status_color[t.status] }};
+                     padding:3px 10px;border-radius:12px;font-size:.8rem;font-weight:600;text-transform:capitalize">
+          {{ t.status }}
+        </span>
+      </td>
+      <td style="padding:12px 14px">
+        <div style="font-weight:600">{{ t.sender_name or t.sender_email }}</div>
+        {% if t.sender_name %}<div style="font-size:.8rem;color:#6c757d">{{ t.sender_email }}</div>{% endif %}
+      </td>
+      <td style="padding:12px 14px">{{ t.subject }}</td>
+      <td style="padding:12px 14px;font-size:.85rem;color:#6c757d;white-space:nowrap">
+        {{ t.received_at.strftime('%d %b %Y %H:%M') if t.received_at else '—' }}
+      </td>
+      <td style="padding:12px 14px">
+        <a href="{{ url_for('inbox.email_detail', thread_id=t.id) }}"
+           style="background:#1a5276;color:#fff;padding:6px 14px;border-radius:5px;
+                  text-decoration:none;font-size:.85rem;font-weight:600">
+          {% if t.status == 'pending' %}Review{% else %}View{% endif %}
+        </a>
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{% endblock %}

@@ -22,3 +22,9 @@ SMTP_PASSWORD = os.getenv('SMTP_PASSWORD', '')
 ALERT_EMAIL = os.getenv('ALERT_EMAIL', '')
 APPROVER_EMAIL = os.getenv('APPROVER_EMAIL', '')
 APP_URL = os.getenv('APP_URL', 'http://localhost:5000')
+
+# Gmail inbox agent
+GMAIL_USER = os.getenv('GMAIL_USER', '')
+GMAIL_APP_PASSWORD = os.getenv('GMAIL_APP_PASSWORD', '')
+ANTHROPIC_API_KEY = os.getenv('ANTHROPIC_API_KEY', '')
+INBOX_POLL_INTERVAL = int(os.getenv('INBOX_POLL_INTERVAL', 60))

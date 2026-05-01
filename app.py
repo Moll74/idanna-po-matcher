@@ -28,11 +28,13 @@ def create_app():
     from routes.match_routes import match_bp
     from routes.history_routes import history_bp
     from routes.approval_routes import approval_bp
+    from routes.inbox_routes import inbox_bp
 
     app.register_blueprint(upload_bp)
     app.register_blueprint(match_bp)
     app.register_blueprint(history_bp)
     app.register_blueprint(approval_bp)
+    app.register_blueprint(inbox_bp)
 
     # Jinja filter for parsing JSON in templates
     app.jinja_env.filters['from_json'] = json.loads
@@ -76,8 +78,18 @@ def _seed_default_settings():
     db.session.commit()
 
 
+def _start_inbox_scheduler(app):
+    from apscheduler.schedulers.background import BackgroundScheduler
+    from services.inbox_service import poll_inbox
+    from config import INBOX_POLL_INTERVAL
+    scheduler = BackgroundScheduler()
+    scheduler.add_job(poll_inbox, 'interval', seconds=INBOX_POLL_INTERVAL, args=[app])
+    scheduler.start()
+
+
 if __name__ == '__main__':
     app = create_app()
+    _start_inbox_scheduler(app)
     print("\n  Idanna Aps — PO Matcher")
     import socket
     local_ip = socket.gethostbyname(socket.gethostname())

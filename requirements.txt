@@ -5,3 +5,5 @@ pandas
 openpyxl
 reportlab
 python-dotenv
+anthropic
+apscheduler

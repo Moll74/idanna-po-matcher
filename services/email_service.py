@@ -150,3 +150,45 @@ def send_test_email(to_email):
     </body></html>
     """
     return _send([to_email], 'Test Email — Idanna PO Matcher', html)
+
+
+def send_reply(thread):
+    """Send the approved draft reply back to the original sender."""
+    _, _, smtp_user, _ = _build_smtp()
+    reply_body = thread.edited_reply or thread.draft_reply or ''
+    if not reply_body:
+        return False, 'No reply body'
+
+    subject = thread.subject or ''
+    if not subject.lower().startswith('re:'):
+        subject = f'Re: {subject}'
+
+    host, port, user, password = _build_smtp()
+    if not user or not password:
+        return False, 'Email not configured'
+
+    from email.mime.multipart import MIMEMultipart as _MM
+    from email.mime.text import MIMEText as _MT
+    import smtplib as _smtp
+
+    msg = _MM('alternative')
+    msg['Subject'] = subject
+    msg['From'] = user
+    msg['To'] = thread.sender_email
+    msg['In-Reply-To'] = thread.message_id
+    msg['References'] = thread.message_id
+
+    plain = reply_body
+    html_body = f'<html><body style="font-family:Arial,sans-serif;white-space:pre-wrap">{reply_body}</body></html>'
+    msg.attach(_MT(plain, 'plain'))
+    msg.attach(_MT(html_body, 'html'))
+
+    try:
+        with _smtp.SMTP(host, port) as server:
+            server.ehlo()
+            server.starttls()
+            server.login(user, password)
+            server.sendmail(user, [thread.sender_email], msg.as_string())
+        return True, None
+    except Exception as e:
+        return False, str(e)
