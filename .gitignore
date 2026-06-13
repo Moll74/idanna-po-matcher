@@ -5,3 +5,4 @@ database.db
 uploads/
 reports/
 *.db
+graphify-out/
